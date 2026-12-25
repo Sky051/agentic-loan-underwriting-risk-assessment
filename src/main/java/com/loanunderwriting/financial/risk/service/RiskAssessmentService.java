@@ -5,7 +5,6 @@ import com.loanunderwriting.financial.dto.FinancialAssessmentResponse;
 import com.loanunderwriting.financial.risk.dto.RiskAssessmentResponse;
 import com.loanunderwriting.financial.risk.dto.RiskFinding;
 import com.loanunderwriting.financial.risk.enums.RiskLevel;
-
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -15,7 +14,7 @@ import java.util.List;
 @Service
 public class RiskAssessmentService {
 
-    public RiskAssessmentResponse assessRisk(
+    public RiskAssessmentResponse assess(
             FinancialAssessmentResponse assessment
     ) {
 
@@ -25,95 +24,99 @@ public class RiskAssessmentService {
 
         BigDecimal postLoanDti = assessment.postLoanDti();
         BigDecimal existingDti = assessment.existingDti();
-        BigDecimal disposableAfterEmi =
+        BigDecimal disposableIncomeAfterEmi =
                 assessment.disposableIncomeAfterEmi();
 
-        // Rule 1: Evaluate post-loan DTI
+        // Rule 1: Post-loan DTI
+        if (postLoanDti.compareTo(new BigDecimal("30")) <= 0) {
 
-        if (postLoanDti.compareTo(new BigDecimal("30")) > 0
-                && postLoanDti.compareTo(new BigDecimal("40")) <= 0) {
+            // No additional risk points
+        }
+        else if (postLoanDti.compareTo(new BigDecimal("40")) <= 0) {
 
             riskScore += 15;
 
             findings.add(new RiskFinding(
                     "MODERATE_POST_LOAN_DTI",
-                    "POST_LOAN_DTI",
-                    "Post-loan DTI is between 30% and 40%",
+                    "Post-loan DTI",
+                    "Post-loan debt-to-income ratio is moderately high.",
                     15
             ));
-
-        } else if (postLoanDti.compareTo(new BigDecimal("40")) > 0
-                && postLoanDti.compareTo(new BigDecimal("50")) <= 0) {
+        }
+        else if (postLoanDti.compareTo(new BigDecimal("50")) <= 0) {
 
             riskScore += 30;
 
             findings.add(new RiskFinding(
                     "HIGH_POST_LOAN_DTI",
-                    "POST_LOAN_DTI",
-                    "Post-loan DTI is between 40% and 50%",
+                    "Post-loan DTI",
+                    "Post-loan debt-to-income ratio is high.",
                     30
             ));
-
-        } else if (postLoanDti.compareTo(new BigDecimal("50")) > 0) {
+        }
+        else {
 
             riskScore += 40;
 
             findings.add(new RiskFinding(
                     "VERY_HIGH_POST_LOAN_DTI",
-                    "POST_LOAN_DTI",
-                    "Post-loan DTI exceeds 50%",
+                    "Post-loan DTI",
+                    "Post-loan debt-to-income ratio exceeds 50%.",
                     40
             ));
         }
 
-        // Rule 2: Evaluate disposable income
+        // Rule 2: Existing DTI
+        if (existingDti.compareTo(new BigDecimal("20")) <= 0) {
 
-        if (disposableAfterEmi.compareTo(BigDecimal.ZERO) <= 0) {
-
-            riskScore += 40;
-
-            findings.add(new RiskFinding(
-                    "INSUFFICIENT_DISPOSABLE_INCOME",
-                    "DISPOSABLE_INCOME_AFTER_EMI",
-                    "Disposable income after proposed EMI is zero or negative",
-                    40
-            ));
+            // No additional risk points
         }
-
-        // Rule 3: Evaluate existing DTI
-
-        if (existingDti.compareTo(new BigDecimal("35")) > 0) {
-
-            riskScore += 20;
-
-            findings.add(new RiskFinding(
-                    "HIGH_EXISTING_DTI",
-                    "EXISTING_DTI",
-                    "Existing DTI exceeds 35%",
-                    20
-            ));
-
-        } else if (existingDti.compareTo(new BigDecimal("20")) > 0) {
+        else if (existingDti.compareTo(new BigDecimal("35")) <= 0) {
 
             riskScore += 10;
 
             findings.add(new RiskFinding(
                     "MODERATE_EXISTING_DTI",
-                    "EXISTING_DTI",
-                    "Existing DTI is between 20% and 35%",
+                    "Existing DTI",
+                    "Applicant already has a moderate debt burden.",
                     10
             ));
         }
+        else {
 
-        // Rule 4: Determine risk classification
+            riskScore += 20;
 
+            findings.add(new RiskFinding(
+                    "HIGH_EXISTING_DTI",
+                    "Existing DTI",
+                    "Applicant already has a high debt burden.",
+                    20
+            ));
+        }
+
+        // Rule 3: Disposable income after EMI
+        if (disposableIncomeAfterEmi.compareTo(BigDecimal.ZERO) <= 0) {
+
+            riskScore += 40;
+
+            findings.add(new RiskFinding(
+                    "INSUFFICIENT_DISPOSABLE_INCOME",
+                    "Disposable income",
+                    "Applicant has no positive disposable income after EMI.",
+                    40
+            ));
+        }
+
+        // Final risk classification
         RiskLevel riskLevel;
 
         if (riskScore <= 20) {
             riskLevel = RiskLevel.LOW;
-        } else if (riskScore <= 50) {
+        }
+        else if (riskScore <= 50) {
             riskLevel = RiskLevel.MEDIUM;
-        } else {
+        }
+        else {
             riskLevel = RiskLevel.HIGH;
         }
 

@@ -11,10 +11,15 @@ import com.loanunderwriting.financial.dto.FinancialAssessmentResponse;
 import com.loanunderwriting.financial.service.EmiCalculatorService;
 import com.loanunderwriting.financial.service.FinancialAssessmentService;
 
+import com.loanunderwriting.financial.dto.CompleteLoanAssessmentResponse;
+import com.loanunderwriting.financial.risk.service.RiskAssessmentService;
+
 import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import com.loanunderwriting.financial.risk.dto.RiskAssessmentResponse;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -27,15 +32,18 @@ public class FinancialAnalysisController {
     private final EmiCalculatorService emiCalculatorService;
     private final FinancialAssessmentService financialAssessmentService;
     private final LoanApplicationRepository loanApplicationRepository;
+    private final RiskAssessmentService riskAssessmentService;
 
     public FinancialAnalysisController(
             EmiCalculatorService emiCalculatorService,
             FinancialAssessmentService financialAssessmentService,
-            LoanApplicationRepository loanApplicationRepository
+            LoanApplicationRepository loanApplicationRepository,
+            RiskAssessmentService riskAssessmentService
     ) {
         this.emiCalculatorService = emiCalculatorService;
         this.financialAssessmentService = financialAssessmentService;
         this.loanApplicationRepository = loanApplicationRepository;
+        this.riskAssessmentService=riskAssessmentService;
     }
 
     @PostMapping("/emi")
@@ -69,18 +77,30 @@ public class FinancialAnalysisController {
     }
 
     @GetMapping("/applications/{applicationId}")
-    public ResponseEntity<FinancialAssessmentResponse> assessApplication(
+    public ResponseEntity<CompleteLoanAssessmentResponse> getCompleteAssessment(
             @PathVariable UUID applicationId
     ) {
 
         LoanApplication application = loanApplicationRepository
                 .findById(applicationId)
-                .orElseThrow(() -> new RuntimeException(
-                        "Loan application not found"
-                ));
+                .orElseThrow(() ->
+                        new RuntimeException("Loan application not found")
+                );
 
-        FinancialAssessmentResponse response =
+        // Step 1: Calculate financial metrics
+        FinancialAssessmentResponse financialAssessment =
                 financialAssessmentService.assess(application);
+
+        // Step 2: Calculate risk using financial metrics
+        RiskAssessmentResponse riskAssessment =
+                riskAssessmentService.assess(financialAssessment);
+
+        // Step 3: Combine both results
+        CompleteLoanAssessmentResponse response =
+                new CompleteLoanAssessmentResponse(
+                        financialAssessment,
+                        riskAssessment
+                );
 
         return ResponseEntity.ok(response);
     }
