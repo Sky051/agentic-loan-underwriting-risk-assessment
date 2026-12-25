@@ -1,0 +1,21 @@
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: loan-postgres
+    environment:
+      POSTGRES_DB: underwriting_db
+      POSTGRES_USER: loan_app
+      POSTGRES_PASSWORD: loan_secret
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U loan_app -d underwriting_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
